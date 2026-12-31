@@ -1,0 +1,31 @@
+# Reads two public tables so that Supabase's free plan does not pause the game server.
+# The run fails if the server does not answer.
+# GitHub turns this schedule off after 60 days without a commit to this repository.
+name: Keep the game server awake
+
+on:
+  schedule:
+    - cron: "17 1,9,17 * * *"
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/keep-awake.yml]
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the public tables
+        env:
+          URL: https://lwtvcitdfwfbajgmbshs.supabase.co/rest/v1
+          # The public key that ships inside the app. It can only read these tables.
+          KEY: sb_publishable_5kCfJadKFc7ujlfK6WhH0Q_zP-MYP35
+        run: |
+          for table in daily_challenges leaderboard; do
+            curl --fail-with-body --silent --show-error --max-time 30 \
+              --retry 3 --retry-delay 20 --retry-all-errors \
+              --output /dev/null --write-out "$table: %{http_code}\n" \
+              --header "apikey: $KEY" "$URL/$table?select=day_key&limit=1"
+          done
